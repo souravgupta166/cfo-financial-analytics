@@ -1,0 +1,45 @@
+version: 2
+
+models:
+  - name: stg_finance_performance
+    description: "Cleaned and standardised monthly synthetic banking financial performance."
+
+    columns:
+      - name: record_id
+        description: "Unique source record identifier."
+        data_tests:
+          - unique
+          - not_null
+
+      - name: reporting_month
+        description: "Reporting month."
+        data_tests:
+          - not_null
+
+      - name: business_segment
+        description: "Banking business segment."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - Consumer Banking
+                  - Global Wealth & Investment Management
+                  - Global Banking
+                  - Global Markets
+
+      - name: revenue_usd
+        data_tests:
+          - not_null
+
+      - name: budget_revenue_usd
+        data_tests:
+          - not_null
+
+      - name: operating_profit_usd
+        data_tests:
+          - not_null
+
+      - name: pre_tax_income_usd
+        data_tests:
+          - not_null

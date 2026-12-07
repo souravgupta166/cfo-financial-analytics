@@ -1,0 +1,37 @@
+version: 2
+
+models:
+  - name: mart_cfo_finance_monthly
+    description: "Executive monthly CFO reporting mart using synthetic banking financial data."
+
+    columns:
+      - name: record_id
+        data_tests:
+          - unique
+          - not_null
+
+      - name: reporting_month
+        data_tests:
+          - not_null
+
+      - name: reporting_year
+        data_tests:
+          - not_null
+
+      - name: business_segment
+        data_tests:
+          - not_null
+
+      - name: revenue_usd
+        data_tests:
+          - not_null
+
+      - name: operating_profit_usd
+        data_tests:
+          - not_null
+
+      - name: data_classification
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['SYNTHETIC']

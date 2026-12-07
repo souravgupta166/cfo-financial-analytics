@@ -1,0 +1,43 @@
+name: cfo_financial_analytics
+version: '1.0.0'
+config-version: 2
+
+profile: cfo_financial_analytics
+
+model-paths: ["warehouse/models"]
+test-paths: ["warehouse/tests"]
+macro-paths: ["warehouse/macros"]
+seed-paths: ["warehouse/seeds"]
+analysis-paths: ["warehouse/analyses"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  cfo_financial_analytics:
+    staging:
+      +materialized: view
+      +schema: staging
+    intermediate:
+      +materialized: view
+      +schema: intermediate
+    marts:
+      +materialized: table
+      +schema: marts
+
+seeds:
+  cfo_financial_analytics:
+    +schema: raw
+    +quote_columns: false
+    +column_types:
+      record_id: integer
+      period_start: date
+      business_segment: varchar(100)
+      revenue_usd: bigint
+      operating_expense_usd: bigint
+      provision_for_credit_losses_usd: bigint
+      deposits_usd: bigint
+      loans_usd: bigint
+      assets_under_management_usd: bigint
+      budget_revenue_usd: bigint

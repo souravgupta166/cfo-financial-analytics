@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: cfo-financial-analytics-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cfo_financial_analytics
+      POSTGRES_USER: cfo_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - cfo_financial_analytics_data:/var/lib/postgresql/data
+      - ./scripts/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cfo_admin -d cfo_financial_analytics"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  cfo_financial_analytics_data:

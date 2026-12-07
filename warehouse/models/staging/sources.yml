@@ -1,0 +1,19 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: raw
+    description: "Raw banking finance data. The current datasets are synthetic."
+
+    tables:
+      - name: finance_performance
+        description: "Monthly financial performance by business segment."
+        config:
+          meta:
+            data_classification: SYNTHETIC
+
+      - name: gl_reconciliation_source
+        description: "Synthetic general ledger source used for reconciliation testing."
+        config:
+          meta:
+            data_classification: SYNTHETIC

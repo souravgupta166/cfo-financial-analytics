@@ -1,0 +1,25 @@
+version: 2
+
+models:
+  - name: int_finance_performance
+    description: "Monthly financial performance and growth metrics by synthetic banking business segment."
+
+    columns:
+      - name: record_id
+        data_tests:
+          - unique
+          - not_null
+
+      - name: business_segment
+        data_tests:
+          - not_null
+
+      - name: reporting_month
+        data_tests:
+          - not_null
+
+      - name: revenue_growth_mom_pct
+
+      - name: revenue_growth_yoy_pct
+
+      - name: operating_profit_margin_pct
