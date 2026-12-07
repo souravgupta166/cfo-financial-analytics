@@ -1,20 +1,33 @@
 from __future__ import annotations
 
 import sys
-from html import escape
 from pathlib import Path
+
+# Add project root before importing project packages.
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from html import escape
 
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
-from sqlalchemy import text
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
-
-from src.common.database import get_database_engine
-from dashboard.streamlit.styles import apply_theme, render_kpi, render_page_header
-
+from dashboard.streamlit.data_access import (
+    is_csv_mode,
+    load_monthly,
+    load_quarterly,
+    load_exceptions,
+    load_reconciliation,
+    load_history,
+    execute_update,
+)
+from dashboard.streamlit.styles import (
+    apply_theme,
+    render_kpi,
+    render_page_header,
+)
 
 # ------------------------------------------------------------
 # CONFIGURATION
@@ -40,70 +53,7 @@ FONT = "DM Sans, Segoe UI, Arial, sans-serif"
 # ------------------------------------------------------------
 # DATA ACCESS
 # ------------------------------------------------------------
-@st.cache_data(ttl=30)
-def fetch_data(query: str) -> pd.DataFrame:
-    engine = get_database_engine()
-    try:
-        with engine.connect() as connection:
-            return pd.read_sql(text(query), connection)
-    finally:
-        engine.dispose()
-
-
-def execute_update(query: str, parameters: dict) -> None:
-    engine = get_database_engine()
-    try:
-        with engine.begin() as connection:
-            connection.execute(text(query), parameters)
-    finally:
-        engine.dispose()
-    fetch_data.clear()
-    load_exceptions.clear()
-    load_history.clear()
-
-
-@st.cache_data(ttl=30)
-def load_monthly():
-    return fetch_data("""
-        SELECT * FROM marts.mart_cfo_finance_monthly
-        ORDER BY reporting_month
-    """)
-
-
-@st.cache_data(ttl=30)
-def load_quarterly():
-    return fetch_data("""
-        SELECT * FROM marts.mart_cfo_finance_quarterly
-        ORDER BY quarter_start
-    """)
-
-
-@st.cache_data(ttl=30)
-def load_exceptions():
-    return fetch_data("""
-        SELECT * FROM audit.exception_issues
-        ORDER BY CASE exception_severity
-            WHEN 'HIGH' THEN 1 WHEN 'MEDIUM' THEN 2 ELSE 3 END,
-            issue_id
-    """)
-
-
-@st.cache_data(ttl=30)
-def load_reconciliation():
-    return fetch_data("""
-        SELECT * FROM marts.mart_reconciliation_exceptions
-        ORDER BY exception_severity, exception_record_id
-    """)
-
-
-@st.cache_data(ttl=30)
-def load_history():
-    return fetch_data("""
-        SELECT history_id, issue_id, action_type, changed_by, changed_at,
-               old_values, new_values, change_comment
-        FROM audit.exception_status_history
-        ORDER BY changed_at DESC
-    """)
+# Database and CSV access is handled by data_access.py.
 
 
 # ------------------------------------------------------------
@@ -680,73 +630,130 @@ elif page == "Exception Management":
             st.dataframe(visible, use_container_width=True, hide_index=True)
 
         st.write("")
-        with st.container(border=True):
-            card_title("Update an exception", "Updates are recorded in the exception audit history.")
-            issue_ids = exceptions["issue_id"].tolist()
-            selected_id = st.selectbox("Select issue", issue_ids)
-            selected_issue = exceptions.loc[exceptions["issue_id"] == selected_id].iloc[0]
-            st.markdown(
-                f'{pill(selected_issue["exception_severity"])} &nbsp; '
-                f'<b>{escape(str(selected_issue["exception_type"]))}</b> &nbsp; '
-                f'{pill(selected_issue["resolution_status"])}',
-                unsafe_allow_html=True,
+        if is_csv_mode():
+            st.info(
+                "Public portfolio demonstration: exception records are "
+                "read-only and reflect the latest synthetic data snapshot. "
+                "Use the local PostgreSQL application for updates."
             )
-            st.write("")
-            with st.form("exception_update_form"):
-                c1, c2 = st.columns(2)
-                with c1:
-                    current_owner = "" if pd.isna(selected_issue["issue_owner"]) else str(selected_issue["issue_owner"])
-                    owner = st.text_input("Issue owner", value=current_owner)
-                with c2:
-                    statuses = ["OPEN", "INVESTIGATING", "RESOLVED", "CLOSED"]
-                    current_status = str(selected_issue["resolution_status"])
-                    status = st.selectbox(
-                        "Resolution status", statuses,
-                        index=statuses.index(current_status) if current_status in statuses else 0,
-                    )
-                current_comment = selected_issue["resolution_comment"]
-                current_comment = "" if pd.isna(current_comment) else str(current_comment)
-                comment = st.text_area(
-                    "Investigation notes / resolution evidence",
-                    value=current_comment,
-                    placeholder="Record investigation steps, evidence reviewed, and approval reference where applicable.",
-                    help="For RESOLVED or CLOSED, document the evidence and approval supporting the decision.",
+        else:
+            with st.container(border=True):
+                card_title(
+                    "Update an exception",
+                    "Updates are recorded in the exception audit history."
                 )
-                submitted = st.form_submit_button("Save update", type="primary")
 
-                if submitted:
-                    if not owner.strip():
-                        st.error("Issue owner cannot be empty.")
-                    elif not comment.strip():
-                        st.error("Add a comment so the audit record is complete.")
-                    elif status in ("RESOLVED", "CLOSED") and len(comment.strip()) < 30:
-                        st.error(
-                            "Add meaningful resolution evidence and the relevant approval/reference "
-                            "before marking the issue resolved or closed."
+                issue_ids = exceptions["issue_id"].tolist()
+                selected_id = st.selectbox("Select issue", issue_ids)
+                selected_issue = exceptions[
+                    exceptions["issue_id"] == selected_id
+                ].iloc[0]
+
+                st.markdown(
+                    f'{pill(selected_issue["exception_severity"])} &nbsp; '
+                    f'<b>{escape(str(selected_issue["exception_type"]))}</b> &nbsp; '
+                    f'{pill(selected_issue["resolution_status"])}',
+                    unsafe_allow_html=True,
+                )
+
+                st.write("")
+
+                with st.form("exception_update_form"):
+                    c1, c2 = st.columns(2)
+
+                    with c1:
+                        current_owner = (
+                            ""
+                            if pd.isna(selected_issue["issue_owner"])
+                            else str(selected_issue["issue_owner"])
                         )
-                    else:
-                        execute_update(
-                            """
-                            UPDATE audit.exception_issues
-                            SET issue_owner = :owner,
-                                resolution_status = :status,
-                                resolution_comment = :comment,
-                                resolved_at = CASE
-                                    WHEN :status IN ('RESOLVED', 'CLOSED')
-                                        THEN COALESCE(resolved_at, NOW())
-                                    ELSE NULL
-                                END
-                            WHERE issue_id = :issue_id
-                            """,
-                            {
-                                "owner": owner.strip(),
-                                "status": status,
-                                "comment": comment.strip(),
-                                "issue_id": selected_id,
-                            },
+                        owner = st.text_input(
+                            "Issue owner",
+                            value=current_owner,
                         )
-                        st.success("Issue updated. The audit history has been refreshed.")
-                        st.rerun()
+
+                    with c2:
+                        statuses = [
+                            "OPEN", "INVESTIGATING", "RESOLVED", "CLOSED"
+                        ]
+                        current_status = str(
+                            selected_issue["resolution_status"]
+                        )
+                        status = st.selectbox(
+                            "Resolution status",
+                            statuses,
+                            index=(
+                                statuses.index(current_status)
+                                if current_status in statuses else 0
+                            ),
+                        )
+
+                    current_comment = selected_issue["resolution_comment"]
+                    current_comment = (
+                        "" if pd.isna(current_comment)
+                        else str(current_comment)
+                    )
+
+                    comment = st.text_area(
+                        "Investigation notes / resolution evidence",
+                        value=current_comment,
+                        placeholder=(
+                            "Record investigation steps, evidence reviewed, "
+                            "and approval reference where applicable."
+                        ),
+                        help=(
+                            "For RESOLVED or CLOSED, document the evidence "
+                            "and approval supporting the decision."
+                        ),
+                    )
+
+                    submitted = st.form_submit_button(
+                        "Save update",
+                        type="primary",
+                    )
+
+                    if submitted:
+                        if not owner.strip():
+                            st.error("Issue owner cannot be empty.")
+                        elif not comment.strip():
+                            st.error(
+                                "Add a comment so the audit record is complete."
+                            )
+                        elif (
+                            status in ("RESOLVED", "CLOSED")
+                            and len(comment.strip()) < 30
+                        ):
+                            st.error(
+                                "Add meaningful resolution evidence and "
+                                "the relevant approval/reference before "
+                                "marking the issue resolved or closed."
+                            )
+                        else:
+                            execute_update(
+                                """
+                                UPDATE audit.exception_issues
+                                SET issue_owner = :owner,
+                                    resolution_status = :status,
+                                    resolution_comment = :comment,
+                                    resolved_at = CASE
+                                        WHEN :status IN ('RESOLVED', 'CLOSED')
+                                            THEN COALESCE(resolved_at, NOW())
+                                        ELSE NULL
+                                    END
+                                WHERE issue_id = :issue_id
+                                """,
+                                {
+                                    "owner": owner.strip(),
+                                    "status": status,
+                                    "comment": comment.strip(),
+                                    "issue_id": selected_id,
+                                },
+                            )
+
+                            st.success(
+                                "Issue updated. The audit history has been refreshed."
+                            )
+                            st.rerun()
 
         st.write("")
         card_title("Audit history", "Most recent issue changes")
