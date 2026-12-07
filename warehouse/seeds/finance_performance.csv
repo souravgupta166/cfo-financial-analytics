@@ -1,4 +1,5 @@
-record_id,period_start,business_segment,revenue_usd,operating_expense_usd,provision_for_credit_losses_usd,deposits_usd,loans_usd,assets_under_management_usd,budget_revenue_usd
+r
+ecord_id,period_start,business_segment,revenue_usd,operating_expense_usd,provision_for_credit_losses_usd,deposits_usd,loans_usd,assets_under_management_usd,budget_revenue_usd
 1,2024-01-01,Consumer Banking,2196732377,1360100903,331191091,1093910636239,904256481854,149695416694,2268021987
 2,2024-01-01,Global Wealth & Investment Management,1241328618,895783778,17208580,248593189874,50005355288,1535115609926,1221366360
 3,2024-01-01,Global Banking,1598945392,802157191,92715421,601071188206,452784874110,95826005151,1641169298
